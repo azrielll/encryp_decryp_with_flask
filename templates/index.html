@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Chipword — Encrypt / Decrypt</title>
+  <style>
+    :root{
+      --sidebar-w:260px;
+      --accent:#2b6cb0;
+      --bg:#f6f8fa;
+      --topbar-h:56px;
+      --ring:#ffffff;
+      --divider:#e6e9ee;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,Segoe UI,Roboto,Arial;background:var(--bg);color:#111;}
+
+    /* ===== NAVBAR ===== */
+    .topbar{
+      position:fixed; top:0; left:0; right:0; height:var(--topbar-h);
+      background:var(--accent); color:#fff;
+      display:flex; align-items:center; justify-content:flex-end;
+      padding:0 16px 0 56px;
+      box-shadow:0 2px 10px rgba(0,0,0,.1);
+      z-index:50;
+    }
+    .topbar .brand{font-weight:700; opacity:.95;}
+
+    /* ===== Tombol BUKA (☰) ===== */
+    .open-btn{
+      position:fixed; top:calc(var(--topbar-h)/2 - 19px); left:12px;
+      width:38px; height:38px; border-radius:9999px;
+      display:flex; align-items:center; justify-content:center;
+      background:#174e97; color:#fff; border:none; cursor:pointer;
+      box-shadow:0 4px 12px rgba(0,0,0,.15), 0 0 0 3px var(--ring);
+      z-index:90; font-size:18px; line-height:1;
+      transition:transform .18s ease, opacity .2s ease;
+    }
+    .open-btn:hover{ transform:scale(1.06); }
+
+    /* ===== SIDEBAR ===== */
+    .sidebar{
+      position:fixed; top:0; left:0; bottom:0;
+      width:var(--sidebar-w);
+      background:#fff;
+      transform:translateX(-100%);
+      transition:transform .3s ease;
+      z-index:60;
+      overflow-y:auto;
+      border-right:1px solid var(--divider);
+    }
+    .sidebar.open{ transform:translateX(0); }
+
+    /* Bayangan di kanan sidebar */
+    .sidebar::after{
+      content:""; position:absolute; top:0; right:-20px; width:20px; height:100%;
+      pointer-events:none;
+      background:linear-gradient(to right, rgba(0,0,0,.08), rgba(0,0,0,0));
+      opacity:.25;
+    }
+
+    /* ===== Tombol TUTUP ===== */
+    .close-btn{
+      position:absolute;
+      top:calc(var(--topbar-h)/2 - 18px);
+      right:-10px;
+      width:36px; height:36px; border-radius:50%;
+      background:var(--accent); color:#fff; border:none; cursor:pointer;
+      box-shadow:0 4px 12px rgba(0,0,0,.15), 0 0 0 3px var(--ring);
+      display:flex; align-items:center; justify-content:center;
+      font-size:18px; line-height:1;
+      opacity:0; pointer-events:none; transform:translateX(-8px);
+      transition:opacity .25s ease, transform .3s ease;
+      z-index:95;
+    }
+    .sidebar.open .close-btn{ opacity:1; pointer-events:auto; transform:translateX(0); }
+
+    /* ===== Sidebar Content ===== */
+    .sidebar-inner{ padding:12px 16px 16px 16px; }
+    .sidebar h3{ margin:8px 0 4px 0; }
+    .menu{margin:12px 0 8px 0; padding:0; list-style:none;}
+    .menu li{padding:10px 12px; border-radius:8px; cursor:pointer;}
+    .menu li.active{background:linear-gradient(90deg, rgba(43,108,176,.08), rgba(43,108,176,.03)); color:var(--accent); font-weight:600}
+    .btn-group{display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;}
+    label[for="importKeyFile"]{display:inline-block; background:#e2e8f0; color:#111; padding:8px 10px; border-radius:8px; cursor:pointer;}
+    input[type=file]{display:none}
+    .muted{color:#666; font-size:.92rem}
+    .small{font-size:.9rem; padding:8px 10px}
+    .key-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:6px; font-family:monospace; margin-top:8px}
+
+    /* ===== CONTENT AREA ===== */
+    .app{display:block; padding-top:var(--topbar-h);}
+    .content{
+      max-width:1200px;
+      margin:0 auto;
+      padding:28px;
+      transition:margin-left .3s ease;
+    }
+    .shifted{ margin-left:var(--sidebar-w); } /* geser saat sidebar terbuka */
+
+    .card{background:#fff; padding:18px; border-radius:10px; box-shadow:0 6px 18px rgba(0,0,0,.04); margin-bottom:18px;}
+    textarea{width:100%; min-height:120px; padding:10px; border:1px solid var(--divider); border-radius:8px; resize:vertical}
+    .row{display:flex; gap:12px; flex-wrap:wrap}
+    button{background:var(--accent); color:#fff; padding:10px 14px; border-radius:8px; border:none; cursor:pointer}
+
+    /* ===== FOOTER ===== */
+    footer{
+      margin-top:24px; padding:14px 10px; text-align:center; color:#444;
+      border-top:1px solid #eaecef; font-size:.95rem; background:#fff;
+      border-radius:10px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- NAVBAR -->
+  <div class="topbar">
+    <div class="brand">Chipword — Encrypt / Decrypt</div>
+  </div>
+
+  <!-- TOMBOL BUKA -->
+  <button class="open-btn" id="openBtn">☰</button>
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <button class="close-btn" id="closeBtn"><</button>
+    <div class="sidebar-inner">
+      <h3>Chipword</h3>
+      <p class="muted">Encrypt / Decrypt Your Word</p>
+
+      <ul class="menu" id="menu">
+        <li data-tab="encrypt" class="active">Encrypted</li>
+        <li data-tab="decrypt">Decrypted</li>
+      </ul>
+
+      <div class="btn-group">
+        <button id="genKeyBtn" class="small">Generate Key</button>
+        <button id="exportKeyBtn" class="small" style="background:#4a5568">Export Key</button>
+        <label for="importKeyFile" class="small">Import Key</label>
+        <input type="file" id="importKeyFile" accept="application/json">
+      </div>
+
+      <div>
+        <strong>Key preview</strong>
+        <div id="keyPreview" class="key-grid muted"></div>
+      </div>
+
+      <p class="muted">Catatan: hanya huruf A–Z yang diubah. Huruf besar/kecil dipertahankan.</p>
+    </div>
+  </aside>
+
+  <!-- CONTENT -->
+  <div class="app">
+    <main class="content" id="mainContent">
+      <div class="card" id="encryptCard">
+        <h2>Encrypted</h2>
+        <div class="muted">Masukkan teks untuk dienkripsi</div>
+        <textarea id="inputEncrypt" placeholder="Masukkan teks..."></textarea>
+        <div class="row" style="margin-top:12px">
+          <button id="doEncrypt">Encrypt</button>
+          <button id="clearEncrypt" style="background:#e53e3e">Clear</button>
+        </div>
+        <div style="margin-top:12px">
+          <strong>Output</strong>
+          <textarea id="outputEncrypt" readonly></textarea>
+        </div>
+      </div>
+
+      <div class="card" id="decryptCard" style="display:none">
+        <h2>Decrypted</h2>
+        <div class="muted">Masukkan teks terenkripsi untuk didekripsi</div>
+        <textarea id="inputDecrypt" placeholder="Masukkan teks terenkripsi..."></textarea>
+        <div class="row" style="margin-top:12px">
+          <button id="doDecrypt">Decrypt</button>
+          <button id="clearDecrypt" style="background:#e53e3e">Clear</button>
+        </div>
+        <div style="margin-top:12px">
+          <strong>Output</strong>
+          <textarea id="outputDecrypt" readonly></textarea>
+        </div>
+      </div>
+
+      <footer>made by Faraday</footer>
+    </main>
+  </div>
+
+<script>
+const sidebar = document.getElementById('sidebar');
+const openBtn  = document.getElementById('openBtn');
+const closeBtn = document.getElementById('closeBtn');
+const mainContent = document.getElementById('mainContent');
+
+/* buka/tutup sidebar */
+openBtn.addEventListener('click', ()=>{
+  sidebar.classList.add('open');
+  openBtn.style.opacity='0';
+  openBtn.style.pointerEvents='none';
+  mainContent.classList.add('shifted');
+});
+closeBtn.addEventListener('click', ()=>{
+  sidebar.classList.remove('open');
+  openBtn.style.opacity='1';
+  openBtn.style.pointerEvents='auto';
+  mainContent.classList.remove('shifted');
+});
+
+/* tab */
+const menu = document.getElementById('menu');
+menu.querySelectorAll('li').forEach(li=>{
+  li.addEventListener('click', ()=>{
+    menu.querySelectorAll('li').forEach(x=>x.classList.remove('active'));
+    li.classList.add('active');
+    document.getElementById('encryptCard').style.display=(li.dataset.tab==='encrypt')?'':'none';
+    document.getElementById('decryptCard').style.display=(li.dataset.tab==='decrypt')?'':'none';
+  });
+});
+
+/* fungsi key */
+let key=null;
+const keyPreview=document.getElementById('keyPreview');
+function renderKeyPreview(k){
+  keyPreview.innerHTML='';
+  if(!k){ keyPreview.innerHTML='<div class="muted">(key kosong)</div>'; return;}
+  for(const a of "abcdefghijklmnopqrstuvwxyz"){
+    const mapped=k[a]||k[a.toUpperCase()]||'';
+    const d=document.createElement('div');
+    d.textContent=`${a} → ${mapped||''}`;
+    keyPreview.appendChild(d);
+  }
+}
+async function api(path,body){
+  const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  return r.json();
+}
+document.getElementById('genKeyBtn').onclick=async()=>{
+  const j=await api('/generate_key',{}); key=j; renderKeyPreview(key);
+};
+document.getElementById('doEncrypt').onclick=async()=>{
+  const txt=document.getElementById('inputEncrypt').value||'';
+  if(!key){alert('Key belum di-generate atau di-import.');return;}
+  const r=await api('/encrypt',{text:txt,key});
+  if(r.error){alert(r.error);return;}
+  document.getElementById('outputEncrypt').value=r.output;
+};
+document.getElementById('doDecrypt').onclick=async()=>{
+  const txt=document.getElementById('inputDecrypt').value||'';
+  if(!key){alert('Key belum di-generate atau di-import.');return;}
+  const r=await api('/decrypt',{text:txt,key});
+  if(r.error){alert(r.error);return;}
+  document.getElementById('outputDecrypt').value=r.output;
+};
+document.getElementById('clearEncrypt').onclick=()=>{document.getElementById('inputEncrypt').value='';document.getElementById('outputEncrypt').value='';}
+document.getElementById('clearDecrypt').onclick=()=>{document.getElementById('inputDecrypt').value='';document.getElementById('outputDecrypt').value='';}
+document.getElementById('exportKeyBtn').onclick=()=>{
+  if(!key){alert('Key kosong.');return;}
+  fetch('/export_key',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key})})
+  .then(res=>res.blob()).then(blob=>{
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');a.href=url;a.download='substitution_key.json';a.click();URL.revokeObjectURL(url);
+  });
+};
+document.getElementById('importKeyFile').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{const txt=await f.text();key=JSON.parse(txt);renderKeyPreview(key);alert('Key berhasil di-import.');}
+  catch(err){alert('Gagal: '+err.message);}finally{e.target.value='';}
+};
+renderKeyPreview(null);
+</script>
+</body>
+</html>
